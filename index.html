@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>MAW</title>
+<meta name="description" content="MAW เกมขี่หนอนทรายยักษ์ 3D บนเว็บ แข่งเลื้อยตัดหน้ากันในทะเลทรายแบบ slither.io กินผลึกให้ตัวยาวขึ้น ดำทราย ดริฟต์ พุ่ง ให้คู่แข่งชนลำตัว ภาพโทนทะเลทรายยามเย็น เล่นคนเดียวหรือเปิดห้องเล่นกับเพื่อน ได้ทั้งคอมและมือถือ">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=Big+Shoulders+Display:wght@300;700&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#3a2114;color:#fbe9d0;font:400 15px/1.45 Anuphan,"Noto Sans Thai",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:600 16px/1 Anuphan,"Noto Sans Thai",sans-serif;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid #ffc27a;outline-offset:3px}
+#ui,#cover,#end,#pz{position:fixed;inset:0;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#ui{pointer-events:none;text-shadow:0 1px 6px #1c0d06b0}#ui button,#stick{pointer-events:auto}
+#len{font:300 62px/.9 "Big Shoulders Display",sans-serif;font-variant-numeric:tabular-nums}#len small{font-size:.45em;margin-left:.15em}#rank{font-size:15px;margin-top:4px}
+#board{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));width:180px;list-style:none;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
+#board li{display:flex;gap:8px;padding:2px 8px;background:#1c0d0633}#board li span{flex:1}#board li.me{background:#e8873a;color:#2a1208;text-shadow:none;font-weight:600}
+#feed{position:absolute;right:max(18px,env(safe-area-inset-right));top:236px;text-align:right;font-size:14px}#feed p{animation:f 5s forwards;padding:1px 0}@keyframes f{0%{opacity:0;transform:translateX(12px)}6%,75%{opacity:1;transform:none}100%{opacity:0}}
+#say{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;font-weight:600;font-size:22px;white-space:nowrap;transition:opacity .3s;opacity:0}#say.on{opacity:1}
+#map{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:132px;height:132px}
+#acts{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:14px}
+#acts button{width:84px;height:84px;border-radius:50%;background:conic-gradient(#f2a04eb8 calc(var(--k,1)*360deg),#1c0d0670 0);position:relative;isolation:isolate}
+#acts button::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#2e170cd0;z-index:-1}#acts button.hot::before{background:#c9601f}#acts kbd{display:block;font:400 12px/1 Anuphan,sans-serif;opacity:.75;margin-top:6px}
+#tog{position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:4px}#tog button{padding:12px 12px;min-height:44px;font-size:14px;font-weight:400;background:#1c0d0650}#tog button.off{opacity:.45;text-decoration:line-through}
+#stick{position:absolute;left:0;bottom:0;width:50%;height:62%;display:none}#knob{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #fbe9d066;opacity:.55;left:92px;bottom:92px}#knob i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#fbe9d0a0}
+#cover{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#24100600 45%,#241006d8)}
+#cover h1{font:700 min(39vw,46vh)/.78 "Big Shoulders Display",sans-serif;letter-spacing:.02em;color:#fbe3c0;margin-top:1.5vh;text-shadow:0 0 50px #7a3a1580}
+#foot{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between}#foot h2{font-weight:600;font-size:clamp(24px,3.4vw,38px);line-height:1.25}#foot p{max-width:52ch;margin-top:8px}
+.go{background:#f08a35;color:#2a1208;font-size:21px;padding:20px 40px;min-height:62px;border-radius:2px;white-space:nowrap}.go:hover{background:#ffa552}.go:disabled{background:#8d6a4f;cursor:progress}
+#end,#pz{display:grid;place-content:center;justify-items:center;text-align:center;gap:12px;background:#241006a8}#end h2,#pz h2{font-weight:600;font-size:30px}#end b{font:300 116px/.9 "Big Shoulders Display",sans-serif;color:#ffc27a}#end p{font-size:17px;white-space:pre-line}#end .go,#pz .go{margin-top:12px}
+body.touch #stick{display:block}body.touch #acts kbd,body.touch #bC{display:none}body.touch #acts{display:grid;grid-template-columns:72px 88px;gap:8px 10px;align-items:end}body.touch #acts button{width:72px;height:72px}body.touch #acts #bB{width:88px;height:88px;grid-column:2;grid-row:1/3;align-self:end}body.touch #map{left:max(18px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 92px);width:84px;height:84px}
+body.touch #tog{left:auto;transform:none;bottom:auto;right:max(10px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}body.touch #board{top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:138px;font-size:13px}body.touch #feed{top:calc(max(12px,env(safe-area-inset-top)) + 162px);font-size:13px}
+@media(max-width:560px){#len{font-size:48px}#say{font-size:18px;top:29%}#foot .go{width:100%}#cover h1{font-size:47vw}#tog button{padding:12px 8px}}
+@media(max-height:480px){#cover h1{font-size:42vh}#foot p{display:none}body.touch #feed{display:none}#end b{font-size:72px}}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}#tags b{position:absolute;left:0;top:0;font-weight:600;font-size:15px;padding:2px 9px;background:#0d3a40c8;color:#c9f7f9;white-space:nowrap}#board li.fr{color:#a6f1f4}
+.alt{border:2px solid #fbe3c0;color:#fbe3c0;font-size:19px;padding:0 28px;min-height:62px;border-radius:2px;white-space:nowrap}.alt:hover{background:#fbe3c024}.alt:disabled{opacity:.5}#two{display:flex;gap:12px}
+#room{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:20px;background:#241006c8;touch-action:auto}#rb{width:min(400px,100%);display:grid;gap:14px}#rb h2{font-weight:600;font-size:28px}#rin,#rout{display:grid;gap:10px}#rin label{font-size:15px;margin-top:6px}.row{display:flex;gap:10px}
+#room input{font:400 18px/1 Anuphan,"Noto Sans Thai",sans-serif;color:#2a1208;background:#fbe9d0;border:0;border-radius:2px;padding:0 16px;height:56px;width:100%;min-width:0;-webkit-user-select:text;user-select:text}#room input:focus-visible{outline:3px solid #f08a35}#cd{text-transform:uppercase}#cd::placeholder{text-transform:none}#room .alt{min-height:56px}
+#rc{font:300 104px/.9 "Big Shoulders Display",sans-serif;letter-spacing:.06em;color:#ffc27a;-webkit-user-select:text;user-select:text}#rl{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}#rl li{background:#0d3a40;color:#c9f7f9;padding:5px 12px}#rs{min-height:1.5em;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}#rs.bad{color:#ffb199}#rx{justify-self:start;padding:14px 0;min-height:44px;text-decoration:underline;font-weight:400}
+body:has(#room:not([hidden])) :is(#cover,#ui,#end,#tags){visibility:hidden}
+@media(max-width:560px){#two{width:100%;flex-direction:column-reverse}#two button{width:100%}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="tags"></div>
+<div id="ui" hidden>
+ <div id="len">0<small>ม.</small></div><div id="rank"></div><ol id="board"></ol><div id="feed"></div><div id="say" role="status"></div><canvas id="map" width="264" height="264"></canvas>
+ <div id="stick"><div id="knob"><i></i></div></div>
+ <div id="acts"><button id="bD">ดำทราย<kbd>S</kbd></button><button id="bR">ดริฟต์<kbd>Shift</kbd></button><button id="bB">พุ่ง<kbd>Space</kbd></button></div>
+ <div id="tog"><button id="bC">มุมใกล้ (C)</button><button id="bM">เพลง</button><button id="bS">เสียง</button><button id="bP">พัก</button></div>
+</div>
+<div id="cover"><h1>MAW</h1><div id="foot"><div><h2>หนอนทรายยักษ์ ตัวเดียวที่รอด</h2><p id="how"></p></div><div id="two"><button id="fr" class="alt" disabled>เล่นกับเพื่อน</button><button class="go" id="go" disabled>กำลังปั้นทะเลทราย</button></div></div></div>
+<div id="room" hidden><div id="rb"><h2>เล่นกับเพื่อน</h2>
+ <div id="rin"><label for="nm">ชื่อของคุณ</label><input id="nm" maxlength="12" autocomplete="nickname" placeholder="เช่น บักหล่า"><button class="go" id="rnew">เปิดห้องใหม่</button><label for="cd">หรือใส่รหัสห้องของเพื่อน</label><div class="row"><input id="cd" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 ตัว"><button class="alt" id="rjoin">เข้าห้อง</button></div></div>
+ <div id="rout" hidden><b id="rc"></b><button class="alt" id="rcopy"></button><button class="go" id="rgo">เริ่มเลย</button></div>
+ <ul id="rl" hidden></ul><p id="rs" role="status"></p><button id="rx">กลับ</button></div></div>
+<div id="end" hidden><h2 id="eh"></h2><b id="el"></b><p id="ep"></p><button class="go" id="again">ขี่อีกตัว</button></div>
+<div id="pz" hidden><h2>พักอยู่</h2><button class="go" id="res">เล่นต่อ</button></div>
+<script>addEventListener('error',e=>{const g=document.getElementById('go');if(g.disabled){g.textContent='โหลดไม่สำเร็จ';document.getElementById('how').textContent='เบราว์เซอร์นี้อาจไม่รองรับ WebGL 2 ลองเปิดด้วย Chrome หรือ Safari รุ่นใหม่'}},true)</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body></html>

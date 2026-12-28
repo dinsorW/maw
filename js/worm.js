@@ -1,0 +1,54 @@
+// A worm: a long tube of overlapping plates bent along the path its head took, and a round maw behind eight armoured lips.
+import * as THREE from 'three';
+import { uni, SUNLIT, hash } from './world.js';
+export const NODES = 160;
+const TAU = Math.PI * 2;
+export function makeBodies(count, low) {
+  const data = new Float32Array(NODES * count * 4), tex = new THREE.DataTexture(data, NODES, count, THREE.RGBAFormat, THREE.FloatType); tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  const SEG = low ? 340 : 620, RAD = low ? 18 : 30, p = [], ix = []; for (let i = 0; i <= SEG; i++) for (let j = 0; j <= RAD; j++) p.push(i / SEG, j / RAD, 0); for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const a = i * (RAD + 1) + j, b = a + RAD + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+  const SKIN = `uniform sampler2D tN;float skin(float s,float a){float w=.13*sin(a*2.+.6)+.05*sin(a*5.+2.);float k=fract(s+w);float h=pow(k,.55)*smoothstep(1.,.88,k);float rd=pow(abs(sin(a*7.+floor(s+w)*1.7)),.5);h*=.72+.28*rd;return h;}
+  float fine(float s,float a){return texture2D(tN,vec2(s*.23,a*.63662)).r*.5+texture2D(tN,vec2(s*1.1,a*1.90986)).g*.3;}`;
+  const VERT = `uniform highp sampler2D uD;uniform float uRow,uLen;varying float vS,vA;varying vec3 vWw;
+  vec4 nd(int i){return texelFetch(uD,ivec2(clamp(i,0,${NODES - 1}),int(uRow)),0);}
+  void spine(float t,out vec4 p,out vec3 T){float f=t*${NODES - 1}.;int i=int(floor(f));f-=float(i);vec4 a=nd(i-1),b=nd(i),c=nd(i+1),d=nd(i+2);p=.5*(2.*b+(c-a)*f+(2.*a-5.*b+4.*c-d)*f*f+(3.*b-a-3.*c+d)*f*f*f);T=((c-a)+(4.*a-10.*b+8.*c-2.*d)*f+(9.*b-3.*a-9.*c+3.*d)*f*f+vec4(0.,1e-5,1e-4,0.)).xyz;T=normalize(T);}`;
+  const N0 = `vec4 sp;vec3 sT;spine(position.x,sp,sT);vec3 sR=normalize(cross(vec3(0.,1.,0.),sT)),sU=cross(sT,sR);float ang=position.y*${TAU};vec3 sO=sR*cos(ang)+sU*sin(ang);vS=position.x*uLen;vA=ang;`;
+  const inject = (s, u) => { Object.assign(s.uniforms, uni, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN + VERT).replace('#include <begin_vertex>', `vec3 transformed=sp.xyz+sO*sp.w*(1.+.1*skin(vS,ang)*smoothstep(0.,.01,position.x)-.03);vWw=transformed;`); };
+  const meshes = []; for (let k = 0; k < count; k++) {
+    const u = { uD: { value: tex }, uRow: { value: k }, uLen: { value: 30 }, uTint: { value: new THREE.Color(1, 1, 1) } }, m = new THREE.MeshStandardMaterial({ roughness: .82 }), dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), key = 'worm';
+    m.onBeforeCompile = s => { inject(s, u); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', N0 + 'vec3 objectNormal=sO;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SKIN + SUNLIT + 'uniform vec3 uTint;varying float vS,vA;varying vec3 vWw;').replace('#include <map_fragment>', `float sk=skin(vS,vA),fi=fine(vS,vA);vec3 hi=vec3(.44,.315,.215)*uTint;diffuseColor.rgb=mix(vec3(.075,.045,.032),hi,smoothstep(.02,.75,sk))*(.55+.85*fi);`)
+        .replace('#include <normal_fragment_maps>', `{float hh=sk*.62+fi*.32;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);float fd=1./((1.+length(vViewPosition)*.008)*(1.+fwidth(hh)*9.));if(abs(dt)>1e-9){vec3 gr=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2)*1.15*fd;normal=normalize(abs(dt)*normal-gr);}
+          float up=(vec4(normal,0.)*viewMatrix).y;float dst=smoothstep(.35,.95,up+fi*.5-.25)*.62;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.44,.245),dst);}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{float sl=max(sunlit(vWw),smoothstep(2.,12.,vWw.y-texture2D(tH,vWw.xz/2560.+.00049).r)*.35);reflectedLight.directDiffuse*=sl;reflectedLight.directSpecular*=sl;float gy=clamp((vWw.y-texture2D(tH,vWw.xz/2560.+.00049).r)/5.,0.,1.);reflectedLight.indirectDiffuse*=(.35+.65*gy)*(.4+.6*sk);}`); };
+    dm.onBeforeCompile = s => { inject(s, u); s.vertexShader = s.vertexShader.replace('vec3 transformed=sp.xyz', N0 + 'vec3 transformed=sp.xyz'); };
+    m.customProgramCacheKey = () => key; dm.customProgramCacheKey = () => key + 'd'; const me = new THREE.Mesh(g, m); me.customDepthMaterial = dm; me.castShadow = me.receiveShadow = true; me.frustumCulled = false; me.u = u; meshes.push(me);
+  }
+  return { data, tex, meshes };
+}
+// ---- the head: unit radius, looking along +z ----
+const headGeo = low => {
+  const P = [], N = [], K = [], HG = [], v = new THREE.Vector3(), add = (p, n, c, w, f) => { P.push(...p); N.push(...n); K.push(...c); HG.push(f, w); };
+  const grid = (nu, nv, fn, col, w = 0, phi = 0, flip = false) => { const q = [], E = 1e-3; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = i / nu, t = j / nv, a = fn(u, t), b = fn(u + E, t), c = fn(u, t + E), n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(v.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize(); if (flip) n.negate(); q.push([a, n.toArray(), col(u, t)]); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; for (const k of flip ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1]) add(...q[k], w, phi); } };
+  const hide = (u, t) => { const s = .75 + .35 * hash(Math.round(u * 40), Math.round(t * 30)); return [.34 * s, .235 * s, .155 * s]; }, gum = d => [.3 * d, .07 * d, .05 * d], bone = u => [.52 + .42 * u, .42 + .4 * u, .28 + .34 * u];
+  const saw = z => .07 * ((z * 3 % 1 + 1) % 1) ** .6; // collar rings running on from the body, then the rim
+  grid(28, low ? 24 : 40, (u, t) => { const a = t * TAU, z = -.55 + u * 1.55, r = 1 + .1 * Math.sin(u * Math.PI) + saw(z) + .02 * Math.sin(a * 14 + z * 9); return [Math.cos(a) * r, Math.sin(a) * r, z]; }, hide, 0, 0, true);
+  grid(18, low ? 24 : 40, (u, t) => { const a = t * TAU, r = (1.04 - .72 * u ** .8) * (1 + .03 * Math.sin(u * 26)), z = 1 - u * 1.9; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, u => gum(1.1 * (1 - u) ** 2.2 + .05));
+  grid(1, 16, (u, t) => [Math.cos(t * TAU) * .36 * (1 - u * .97), Math.sin(t * TAU) * .36 * (1 - u * .97), -.88], () => [.004, .002, .001]); // the dark at the end of the throat
+  const tooth = (a, r, z, len, w0, inn, fw, w = 0, phi = 0) => { const ca = Math.cos(a), sa = Math.sin(a), n = 5; grid(4, n, (u, t) => { const q = t * TAU, k = w0 * Math.max(0, 1 - u) ** .8 + .002, cu = u * u * .35, d = u * len, rr = r - d * inn, zz = z + d * fw - cu * len * .8, ox = Math.cos(q) * k, oz = Math.sin(q) * k; return [ca * rr - sa * ox, sa * rr + ca * ox, zz + oz]; }, u => bone(Math.min(1, u * 1.6)), w, phi, true); };
+  for (let k = 0; k < 5; k++) { const u = .05 + k * .16, r = 1.04 - .72 * u ** .8, n = Math.round((low ? 20 : 30) * (1 - k * .11)); for (let i = 0; i < n; i++) tooth((i + (k & 1) * .5) / n * TAU, r, 1 - u * 1.9, (.46 - .045 * k) * (.75 + .5 * hash(i, k)), .055, .8, .6); }
+  for (let s = 0; s < 8; s++) { const phi = (s + .5) / 8 * TAU, wd = TAU / 16 * .97, sh = (u, t, th) => { const e = 1 - u ** 3.2, a = phi + (t * 2 - 1) * wd * (e + .02), r = 1.1 * Math.cos(u * 1.2) + .04 * (1 - Math.abs(t * 2 - 1)) + th * (1 - u * .5) + .05 * Math.sin(u * 17) * th * 5, z = .92 + Math.sin(u * 1.35) * .86; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
+    grid(12, 8, (u, t) => sh(u, t, .09), (u, t) => { const c = hide(u + s, t), k = 1 - .55 * Math.abs(t * 2 - 1) ** 4; return c.map(q => q * k); }, 1, phi, true); grid(12, 8, (u, t) => sh(u, t, 0), u => gum(.75 - .3 * u), 1, phi); for (const e of [0, 1]) grid(12, 1, (u, t) => sh(u, e, .09 * t), () => [.1, .06, .04], 1, phi, e === 0);
+    for (let q = 0; q < 4; q++) for (let j = 0; j < 4 - (q >> 1); j++) { const u = .16 + q * .2, n = 4 - (q >> 1), t = (j + .5) / n, [x, y, z] = sh(u, t, 0); tooth(Math.atan2(y, x), Math.hypot(x, y), z, .2 * (1 - q * .12), .035, .9, -.25, 1, phi); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('hg', new THREE.Float32BufferAttribute(HG, 2)); return g;
+};
+export function makeHeads(count, low) {
+  const g = headGeo(low), HV = `attribute vec2 hg;uniform float uOpen;vec3 hinge(vec3 p,float o){if(hg.y<.5)return p;vec3 e=vec3(cos(hg.x),sin(hg.x),0.),h=e*1.02*o+vec3(0.,0.,.95*o),ax=vec3(-e.y,e.x,0.);float a=uOpen*.95,c=cos(a),s=sin(a);p-=h;p=p*c+cross(ax,p)*s+ax*dot(ax,p)*(1.-c);return p+h;}`;
+  return [...Array(count)].map(() => { const u = { uOpen: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) } }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }), dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, uni, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw,vL;' + HV).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=hinge(normal,0.);').replace('#include <begin_vertex>', 'vec3 transformed=hinge(position,1.);vL=position;vWw=(modelMatrix*vec4(transformed,1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tN;uniform vec3 uTint;varying vec3 vWw,vL;' + SUNLIT).replace('#include <color_fragment>', '#include <color_fragment>\nfloat fi=texture2D(tN,vL.xy*.21+vL.z*vec2(.17,.23)).r*.75+texture2D(tN,vL.xy*.6+vL.z*vec2(.5,.7)).g*.3;diffuseColor.rgb*=(.5+1.*fi)*uTint;')
+        .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);if(abs(dt)>1e-9)normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(fi)*r1+dFdy(fi)*r2)*.5);float up=(vec4(normal,0.)*viewMatrix).y;if(vColor.g>vColor.r*.45)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.44,.245),smoothstep(.5,1.,up+fi*.5-.25)*.5);}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{float sl=max(sunlit(vWw),smoothstep(2.,12.,vWw.y-texture2D(tH,vWw.xz/2560.+.00049).r)*.35);reflectedLight.directDiffuse*=sl;reflectedLight.directSpecular*=sl;}`); };
+    dm.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HV).replace('#include <begin_vertex>', 'vec3 transformed=hinge(position,1.);'); };
+    m.customProgramCacheKey = () => 'head'; dm.customProgramCacheKey = () => 'headd'; const me = new THREE.Mesh(g, m); me.customDepthMaterial = dm; me.castShadow = me.receiveShadow = true; me.frustumCulled = false; me.u = u; return me; });
+}
